@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Missão do Coração</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffd4e4;
+    }
+    #gameWrap {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #ffcee0 0%, #ffddea 38%, #fff6fa 100%);
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(255,255,255,0.82);
+      border: 1px solid rgba(255,255,255,0.7);
+      backdrop-filter: blur(8px);
+      color: #7b2949;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      white-space: nowrap;
+    }
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(255,213,228,0.96), rgba(255,248,251,0.98));
+    }
+    .hidden { display: none; }
+    .card {
+      width: min(100%, 460px);
+      background: rgba(255,255,255,0.88);
+      border-radius: 28px;
+      padding: 24px;
+      color: #6f2141;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(120, 30, 70, 0.16);
+      backdrop-filter: blur(10px);
+    }
+    .card h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      line-height: 1.15;
+    }
+    .card p {
+      margin: 8px 0;
+      line-height: 1.5;
+      font-size: 16px;
+    }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 18px;
+      width: 100%;
+      font-size: 16px;
+      font-weight: 800;
+      color: white;
+      background: linear-gradient(90deg, #ff5f9b, #ff8ab7);
+      box-shadow: 0 12px 25px rgba(255, 95, 155, 0.35);
+      margin-top: 16px;
+    }
+    .sub {
+      font-size: 13px;
+      opacity: 0.78;
+      margin-top: 10px;
+    }
+    .mobileControls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      padding: 14px;
+      pointer-events: none;
+    }
+    .dpad, .actionBtns {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .ctrl {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 0;
+      font-size: 24px;
+      font-weight: 900;
+      color: #7a2344;
+      background: rgba(255,255,255,0.82);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+      backdrop-filter: blur(8px);
+    }
+    .ctrl:active { transform: scale(0.96); }
+    .wide { width: 82px; }
+    @media (min-width: 900px) {
+      .mobileControls { bottom: 6px; }
+      .ctrl { width: 58px; height: 58px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="gameWrap">
+    <canvas id="game"></canvas>
+
+    <div class="hud">
+      <div class="pill">❤️ Corações: <span id="heartsCount">0</span>/<span id="heartsTotal">0</span></div>
+      <div class="pill">⭐ Vidas: <span id="livesCount">3</span></div>
+      <div class="pill">🌸 Fase: <span id="levelCount">1</span></div>
+    </div>
+
+    <div class="mobileControls">
+      <div class="dpad">
+        <button class="ctrl" id="leftBtn">◀</button>
+        <button class="ctrl" id="rightBtn">▶</button>
+      </div>
+      <div class="actionBtns">
+        <button class="ctrl wide" id="jumpBtn">⤴</button>
+      </div>
+    </div>
+
+    <div class="screen" id="startScreen">
+      <div class="card">
+        <h1>Missão do Coração ❤️</h1>
+        <p>Um joguinho 2D no estilo plataforma, inspirado nos clássicos.</p>
+        <p>Pule pelos blocos, desvie dos inimigos, colete todos os corações e alcance a pessoa especial no final.</p>
+        <p><strong>No celular:</strong> use os botões na tela.<br><strong>No PC:</strong> setas para mover e espaço para pular.</p>
+        <button class="btn" id="playBtn">Começar a aventura</button>
+        <div class="sub">Feito para abrir direto no navegador do celular.</div>
+      </div>
+    </div>
+
+    <div class="screen hidden" id="winScreen">
+      <div class="card">
+        <h1>🏆 Vitória!</h1>
+        <p style="font-size:22px;font-weight:800;">Pastor de Calsinha</p>
+        <p>Você terminou o jogo.</p>
+        <button class="btn" id="replayBtn">Jogar novamente</button>
+      </div>
+    </div>
+
+    <div class="screen hidden" id="loseScreen">
+      <div class="card">
+        <h1>Quase lá 🌷</h1>
+        <p>Você perdeu todas as vidas, mas algumas coisas especiais merecem mais de uma tentativa.</p>
+        <button class="btn" id="retryBtn">Tentar de novo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const heartsCountEl = document.getElementById('heartsCount');
+    const heartsTotalEl = document.getElementById('heartsTotal');
+    const livesCountEl = document.getElementById('livesCount');
+    const levelCountEl = document.getElementById('levelCount');
+
+    const startScreen = document.getElementById('startScreen');
+    const winScreen = document.getElementById('winScreen');
+    const loseScreen = document.getElementById('loseScreen');
+    const playBtn = document.getElementById('playBtn');
+    const replayBtn = document.getElementById('replayBtn');
+    const retryBtn = document.getElementById('retryBtn');
+
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+    const jumpBtn = document.getElementById('jumpBtn');
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const keys = { left: false, right: false, jump: false };
+    let running = false;
+    let cameraX = 0;
+    let frame = 0;
+    let totalHearts = 0;
+
+    const gravity = 0.32; // gravidade menor para queda mais lenta
+    const jumpForce = -11.2;
+    const moveSpeed = 1.9; // velocidade máxima menor
+    const acceleration = 0.16; // aceleração mais suave
+    const airAcceleration = 0.10;
+    const friction = 0.82;
+    const airFriction = 0.94;
+    const maxFall = 7.5; // limite de velocidade de queda menor
+
+    const levels = [
+      {
+        width: 2700,
+        goalX: 2470,
+        platforms: [
+          {x: 0, y: 580, w: 500, h: 80},
+          {x: 550, y: 520, w: 170, h: 26},
+          {x: 780, y: 470, w: 160, h: 26},
+          {x: 990, y: 420, w: 140, h: 26},
+          {x: 1180, y: 500, w: 210, h: 26},
+          {x: 1450, y: 550, w: 240, h: 26},
+          {x: 1760, y: 500, w: 170, h: 26},
+          {x: 1980, y: 450, w: 160, h: 26},
+          {x: 2200, y: 510, w: 170, h: 26},
+          {x: 2380, y: 580, w: 320, h: 80}
+        ],
+        hearts: [
+          {x: 610, y: 475}, {x: 835, y: 425}, {x: 1040, y: 375}, {x: 1255, y: 455},
+          {x: 1535, y: 505}, {x: 1820, y: 455}, {x: 2040, y: 405}, {x: 2260, y: 465}
+        ],
+        enemies: [
+          {x: 650, y: 490, w: 32, h: 28, minX: 560, maxX: 680, speed: 0.7, dir: 1},
+          {x: 1500, y: 520, w: 32, h: 28, minX: 1460, maxX: 1635, speed: 0.85, dir: 1},
+          {x: 2020, y: 420, w: 32, h: 28, minX: 1990, maxX: 2100, speed: 0.75, dir: -1}
+        ]
+      },
+      {
+        width: 3300,
+        goalX: 3040,
+        platforms: [
+          {x: 0, y: 580, w: 400, h: 80},
+          {x: 470, y: 540, w: 180, h: 24},
+          {x: 730, y: 500, w: 160, h: 24},
+          {x: 960, y: 455, w: 130, h: 24},
+          {x: 1160, y: 420, w: 140, h: 24},
+          {x: 1370, y: 470, w: 180, h: 24},
+          {x: 1620, y: 520, w: 180, h: 24},
+          {x: 1860, y: 470, w: 180, h: 24},
+          {x: 2100, y: 420, w: 150, h: 24},
+          {x: 2300, y: 390, w: 130, h: 24},
+          {x: 2490, y: 450, w: 200, h: 24},
+          {x: 2760, y: 520, w: 180, h: 24},
+          {x: 2980, y: 580, w: 320, h: 80}
+        ],
+        hearts: [
+          {x: 530, y: 495}, {x: 785, y: 455}, {x: 1005, y: 410}, {x: 1205, y: 375},
+          {x: 1435, y: 425}, {x: 1690, y: 475}, {x: 1930, y: 425}, {x: 2160, y: 375},
+          {x: 2350, y: 345}, {x: 2575, y: 405}, {x: 2820, y: 475}
+        ],
+        enemies: [
+          {x: 500, y: 510, w: 32, h: 28, minX: 485, maxX: 600, speed: 1.0, dir: 1},
+          {x: 1410, y: 440, w: 32, h: 28, minX: 1380, maxX: 1505, speed: 0.75, dir: -1},
+          {x: 1890, y: 440, w: 32, h: 28, minX: 1870, maxX: 2000, speed: 0.9, dir: 1},
+          {x: 2520, y: 420, w: 32, h: 28, minX: 2505, maxX: 2640, speed: 0.95, dir: -1}
+        ]
+      }
+    ];
+
+    let currentLevelIndex = 0;
+    let level = null;
+    let player = null;
+
+    function resetPlayer() {
+      player = {
+        x: 60,
+        y: 480,
+        w: 36,
+        h: 48,
+        vx: 0,
+        vy: 0,
+        grounded: false,
+        invincible: 0
+      };
+      cameraX = 0;
+    }
+
+    function loadLevel(index) {
+      currentLevelIndex = index;
+      level = JSON.parse(JSON.stringify(levels[index]));
+      totalHearts = level.hearts.length;
+      heartsTotalEl.textContent = totalHearts;
+      heartsCountEl.textContent = 0;
+      levelCountEl.textContent = index + 1;
+      livesCountEl.textContent = 3;
+      resetPlayer();
+    }
+
+    function startGame() {
+      loadLevel(0);
+      running = true;
+      startScreen.classList.add('hidden');
+      winScreen.classList.add('hidden');
+      loseScreen.classList.add('hidden');
+      gameLoop();
+    }
+
+    function restartFullGame() {
+      cancelAnimationFrame(loopId);
+      startGame();
+    }
+
+    function nextLevel() {
+      if (currentLevelIndex + 1 >= levels.length) {
+        running = false;
+        winScreen.classList.remove('hidden');
+        return;
+      }
+      const carriedLives = Number(livesCountEl.textContent);
+      loadLevel(currentLevelIndex + 1);
+      livesCountEl.textContent = carriedLives;
+    }
+
+    function loseLife() {
+      if (player.invincible > 0) return;
+      let lives = Number(livesCountEl.textContent);
+      lives -= 1;
+      livesCountEl.textContent = lives;
+      if (lives <= 0) {
+        running = false;
+        loseScreen.classList.remove('hidden');
+        return;
+      }
+      resetPlayer();
+      player.invincible = 80;
+    }
+
+    function rectsIntersect(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function circleRectCollect(item, rect) {
+      const hw = rect.w / 2;
+      const hh = rect.h / 2;
+      const cx = rect.x + hw;
+      const cy = rect.y + hh;
+      const testX = Math.max(item.x, Math.min(cx, item.x + 20));
+      const testY = Math.max(item.y, Math.min(cy, item.y + 20));
+      const dx = cx - testX;
+      const dy = cy - testY;
+      return dx * dx + dy * dy < 18 * 18;
+    }
+
+    function update() {
+      frame++;
+      if (player.invincible > 0) player.invincible--;
+
+      const accel = player.grounded ? acceleration : airAcceleration;
+      const currentFriction = player.grounded ? friction : airFriction;
+
+      if (keys.left && !keys.right) {
+        player.vx -= accel;
+      } else if (keys.right && !keys.left) {
+        player.vx += accel;
+      } else {
+        player.vx *= currentFriction;
+      }
+
+      player.vx = Math.max(-moveSpeed, Math.min(moveSpeed, player.vx));
+      if (Math.abs(player.vx) < 0.05) player.vx = 0;
+
+      if (keys.jump && player.grounded) {
+        player.vy = jumpForce;
+        player.grounded = false;
+      }
+      keys.jump = false;
+
+      player.vy += gravity;
+      player.vy = Math.min(player.vy, maxFall);
+      player.x += player.vx;
+
+      for (const p of level.platforms) {
+        if (rectsIntersect(player, p)) {
+          if (player.vx > 0) player.x = p.x - player.w;
+          if (player.vx < 0) player.x = p.x + p.w;
+        }
+      }
+
+      player.y += player.vy;
+      player.grounded = false;
+
+      for (const p of level.platforms) {
+        if (rectsIntersect(player, p)) {
+          if (player.vy > 0) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+          } else if (player.vy < 0) {
+            player.y = p.y + p.h;
+            player.vy = 0.2;
+          }
+        }
+      }
+
+      if (player.y > canvas.height + 160) loseLife();
+
+      for (const e of level.enemies) {
+        e.x += e.speed * e.dir;
+        if (e.x <= e.minX || e.x + e.w >= e.maxX) e.dir *= -1;
+
+        if (rectsIntersect(player, e)) {
+          const stomp = player.vy > 1 && player.y + player.h - 8 < e.y + 10;
+          if (stomp) {
+            e.dead = true;
+            player.vy = -8.5;
+          } else {
+            loseLife();
+          }
+        }
+      }
+      level.enemies = level.enemies.filter(e => !e.dead);
+
+      let collected = totalHearts - level.hearts.length;
+      level.hearts = level.hearts.filter(h => {
+        const hit = circleRectCollect(h, player);
+        if (hit) collected++;
+        return !hit;
+      });
+      heartsCountEl.textContent = collected;
+
+      player.x = Math.max(0, Math.min(player.x, level.width - player.w));
+      const targetCameraX = Math.max(0, Math.min(player.x - window.innerWidth * 0.38, level.width - window.innerWidth));
+      cameraX += (targetCameraX - cameraX) * 0.08;
+
+      if (player.x > level.goalX && level.hearts.length === 0) nextLevel();
+    }
+
+    function drawBackground() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#ffcade');
+      grad.addColorStop(0.55, '#ffe6f0');
+      grad.addColorStop(1, '#fff8fb');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 6; i++) {
+        const x = ((i * 250) - (cameraX * 0.2)) % (w + 300) - 120;
+        const y = 90 + (i % 2) * 40;
+        drawCloud(x, y, 0.9 + (i % 3) * 0.15);
+      }
+
+      ctx.fillStyle = '#f8b7cb';
+      ctx.fillRect(0, h - 110, w, 110);
+      ctx.fillStyle = '#eca1ba';
+      for (let i = 0; i < w; i += 55) {
+        ctx.beginPath();
+        ctx.arc((i - (cameraX * 0.4) % 55), h - 110, 34, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+
+    function drawCloud(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath();
+      ctx.arc(0, 20, 20, 0, Math.PI * 2);
+      ctx.arc(24, 10, 24, 0, Math.PI * 2);
+      ctx.arc(52, 20, 18, 0, Math.PI * 2);
+      ctx.arc(26, 26, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPlatform(p) {
+      ctx.fillStyle = '#ff91b6';
+      ctx.fillRect(p.x - cameraX, p.y, p.w, p.h);
+      ctx.fillStyle = '#ffc0d6';
+      ctx.fillRect(p.x - cameraX, p.y, p.w, 8);
+      for (let i = 0; i < p.w; i += 28) {
+        ctx.fillStyle = i % 56 === 0 ? '#ffb1cb' : '#f97ba7';
+        ctx.fillRect(p.x - cameraX + i, p.y + 10, 16, p.h - 10);
+      }
+    }
+
+    function drawHeart(h) {
+      const x = h.x - cameraX;
+      const bob = Math.sin((frame + h.x) * 0.05) * 4;
+      ctx.save();
+      ctx.translate(x + 10, h.y + 10 + bob);
+      ctx.font = '24px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('❤️', 0, 0);
+      ctx.restore();
+    }
+
+    function drawEnemy(e) {
+      const x = e.x - cameraX;
+      ctx.fillStyle = '#9c3d65';
+      ctx.beginPath();
+      ctx.roundRect(x, e.y, e.w, e.h, 10);
+      ctx.fill();
+      ctx.fillStyle = 'white';
+      ctx.fillRect(x + 7, e.y + 8, 6, 6);
+      ctx.fillRect(x + 19, e.y + 8, 6, 6);
+      ctx.fillStyle = '#3f1226';
+      ctx.fillRect(x + 9, e.y + 10, 2, 2);
+      ctx.fillRect(x + 21, e.y + 10, 2, 2);
+      ctx.fillRect(x + 10, e.y + 20, 12, 3);
+    }
+
+    function drawPlayer() {
+      const x = player.x - cameraX;
+      ctx.save();
+      if (player.invincible > 0 && Math.floor(player.invincible / 4) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
+      ctx.fillStyle = '#ff6c9f';
+      ctx.beginPath();
+      ctx.roundRect(x, player.y + 8, player.w, player.h - 8, 12);
+      ctx.fill();
+      ctx.fillStyle = '#ffe2ec';
+      ctx.beginPath();
+      ctx.arc(x + 18, player.y + 12, 12, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#7a2645';
+      ctx.fillRect(x + 10, player.y + 14, 4, 4);
+      ctx.fillRect(x + 22, player.y + 14, 4, 4);
+      ctx.fillRect(x + 13, player.y + 24, 10, 3);
+      ctx.font = '18px Arial';
+      ctx.fillText('💖', x + 8, player.y + 46);
+      ctx.restore();
+    }
+
+    function drawGoal() {
+      const x = level.goalX - cameraX;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, 430, 8, 150);
+      ctx.fillStyle = '#ff8fb6';
+      ctx.beginPath();
+      ctx.moveTo(x + 8, 438);
+      ctx.lineTo(x + 68, 456);
+      ctx.lineTo(x + 8, 474);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = '20px Arial';
+      ctx.fillText('🌷', x + 25, 455);
+
+      ctx.fillStyle = 'rgba(123,41,73,0.85)';
+      ctx.font = 'bold 14px Arial';
+      if (level.hearts.length === 0) {
+        ctx.fillText('Chegada', x - 10, 420);
+      } else {
+        ctx.fillText('Colete todos os corações', x - 55, 420);
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      level.platforms.forEach(drawPlatform);
+      level.hearts.forEach(drawHeart);
+      level.enemies.forEach(drawEnemy);
+      drawGoal();
+      drawPlayer();
+    }
+
+    let loopId;
+    function gameLoop() {
+      if (!running) return;
+      update();
+      draw();
+      loopId = requestAnimationFrame(gameLoop);
+    }
+
+    function setKey(name, value) { keys[name] = value; }
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft') keys.left = true;
+      if (e.key === 'ArrowRight') keys.right = true;
+      if (e.key === ' ' || e.key === 'ArrowUp') keys.jump = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft') keys.left = false;
+      if (e.key === 'ArrowRight') keys.right = false;
+    });
+
+    function bindHold(button, key) {
+      const on = e => { e.preventDefault(); setKey(key, true); };
+      const off = e => { e.preventDefault(); setKey(key, false); };
+      button.addEventListener('pointerdown', on);
+      button.addEventListener('pointerup', off);
+      button.addEventListener('pointerleave', off);
+      button.addEventListener('pointercancel', off);
+    }
+    bindHold(leftBtn, 'left');
+    bindHold(rightBtn, 'right');
+    jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); keys.jump = true; });
+
+    playBtn.addEventListener('click', startGame);
+    replayBtn.addEventListener('click', restartFullGame);
+    retryBtn.addEventListener('click', restartFullGame);
+
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        this.beginPath();
+        this.moveTo(x + radius, y);
+        this.arcTo(x + w, y, x + w, y + h, radius);
+        this.arcTo(x + w, y + h, x, y + h, radius);
+        this.arcTo(x, y + h, x, y, radius);
+        this.arcTo(x, y, x + w, y, radius);
+        this.closePath();
+        return this;
+      };
+    }
+
+    loadLevel(0);
+    draw();
+  
+
+    /* -------- Confete na vitória -------- */
+    const confetti = [];
+    function spawnConfetti() {
+      for (let i = 0; i < 120; i++) {
+        confetti.push({
+          x: Math.random() * canvas.width,
+          y: -20,
+          r: 4 + Math.random() * 6,
+          d: Math.random() * 2 + 2,
+          color: `hsl(${Math.random()*360},80%,60%)`,
+          tilt: Math.random() * 10 - 5
+        });
+      }
+    }
+
+    function drawConfetti() {
+      for (const c of confetti) {
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.r, c.r/2, c.tilt, 0, Math.PI*2);
+        ctx.fill();
+
+        c.y += c.d;
+        c.x += Math.sin(frame * 0.05);
+
+        if (c.y > canvas.height + 20) {
+          c.y = -10;
+        }
+      }
+    }
+
+    const originalNextLevel = nextLevel;
+    nextLevel = function() {
+      if (currentLevelIndex + 1 >= levels.length) {
+        running = false;
+        winScreen.classList.remove('hidden');
+        spawnConfetti();
+        requestAnimationFrame(confettiLoop);
+        return;
+      }
+      originalNextLevel();
+    };
+
+    function confettiLoop() {
+      if (winScreen.classList.contains('hidden')) return;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      drawConfetti();
+      requestAnimationFrame(confettiLoop);
+    }
+
+  </script>
+</body>
+</html>
